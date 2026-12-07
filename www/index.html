@@ -6,29 +6,90 @@
   <title>Recordatorio</title>
   <style>
     body { font-family: sans-serif; text-align: center; padding: 32px 20px; }
-    .boton { display: inline-block; padding: 16px 28px; background: #2563eb;
-             color: #fff; border-radius: 10px; text-decoration: none; font-size: 18px; }
-    #estado { color: #666; font-size: 14px; margin-top: 24px; }
+    #aviso { display: none; background: #e0f2fe; color: #075985; border-radius: 12px;
+             padding: 16px; font-size: 18px; margin-bottom: 24px; }
+    .boton { display: inline-block; padding: 16px 28px; background: #2563eb; color: #fff;
+             border-radius: 10px; text-decoration: none; font-size: 18px; }
+    .boton.off { background: #cbd5e1; color: #64748b; pointer-events: none; }
+    #info { color: #444; font-size: 15px; margin-top: 20px; }
+    #estado { color: #888; font-size: 13px; margin-top: 12px; }
   </style>
 </head>
 <body>
   <h1>Recordatorio</h1>
-  <a id="btnForm" class="boton" href="#" target="_blank" style="display:none">Ir al formulario</a>
+
+  <div id="aviso">Recuerda tomar agua y aprovechar las zonas de sombra.</div>
+
+  <a id="btnForm" class="boton off" target="_blank">Ir al formulario</a>
+  <p id="info"></p>
   <p id="estado"></p>
 
 <script>
-  // ====== CAMBIA ESTO ======
+  // ====== CONFIGURACIÓN ======
   const CONFIG_URL = 'https://fredddaniel.github.io/hydratacion-forms/config.json';
-  const TITULO  = 'Recordatorio';
-  const MENSAJE = 'Es momento de completar el formulario';
-  const HORARIOS = [
-    { hora: 10, minuto: 0 },
-    { hora: 13, minuto: 0 },
-    { hora: 15, minuto: 0 }
-  ];
-  // =========================
+  const TITULO  = 'Hora de hidratarse';
+  const MENSAJE = 'Recuerda tomar agua y aprovechar las zonas de sombra.';
+  const HORAS = [10, 11, 12, 13, 14, 15];   // 10 am a 3 pm
+  const VENTANA_MIN = 20;                    // minutos disponibles tras cada hora
+  // ===========================
 
+  const aviso  = document.getElementById('aviso');
+  const btn    = document.getElementById('btnForm');
+  const info   = document.getElementById('info');
   const estado = document.getElementById('estado');
+
+  let linkActual = localStorage.getItem('link_formulario') || '';
+
+  function formatoHora(h) {
+    if (h === 12) return '12:00 p. m.';
+    return h < 12 ? h + ':00 a. m.' : (h - 12) + ':00 p. m.';
+  }
+
+  // Devuelve { h, fin } si estamos dentro de alguna ventana, o null
+  function ventanaActual() {
+    const ahora = new Date();
+    for (const h of HORAS) {
+      const ini = new Date(); ini.setHours(h, 0, 0, 0);
+      const fin = new Date(ini.getTime() + VENTANA_MIN * 60000);
+      if (ahora >= ini && ahora < fin) return { h, fin };
+    }
+    return null;
+  }
+
+  // Próxima hora de hoy que aún no llega, o null si ya pasaron todas
+  function proximaHora() {
+    const ahora = new Date();
+    for (const h of HORAS) {
+      const ini = new Date(); ini.setHours(h, 0, 0, 0);
+      if (ini > ahora) return h;
+    }
+    return null;
+  }
+
+  function actualizarPantalla() {
+    const v = ventanaActual();
+    if (v) {
+      aviso.style.display = 'block';
+      const min = Math.max(1, Math.ceil((v.fin - new Date()) / 60000));
+      if (linkActual) {
+        btn.href = linkActual;
+        btn.classList.remove('off');
+        info.textContent = 'El formulario está disponible (' + min + ' min restantes)';
+      } else {
+        btn.removeAttribute('href');
+        btn.classList.add('off');
+        info.textContent = 'Conéctate a Internet para cargar el formulario';
+      }
+    } else {
+      aviso.style.display = 'none';
+      btn.removeAttribute('href');
+      btn.classList.add('off');
+      const p = proximaHora();
+      info.textContent = p !== null
+        ? 'El formulario se habilitará a las ' + formatoHora(p)
+        : 'El formulario se habilitará mañana a las ' + formatoHora(HORAS[0]);
+    }
+  }
 
   async function programarRecordatorios() {
     const LN = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications;
@@ -40,48 +101,44 @@
       return;
     }
 
-    // Reprograma desde cero para evitar duplicados
+    // Reprogramar desde cero para evitar duplicados
     const pend = await LN.getPending();
     if (pend.notifications.length) {
       await LN.cancel({ notifications: pend.notifications.map(n => ({ id: n.id })) });
     }
 
     await LN.schedule({
-      notifications: HORARIOS.map((h, i) => ({
+      notifications: HORAS.map((h, i) => ({
         id: i + 1,
         title: TITULO,
         body: MENSAJE,
-        schedule: { on: { hour: h.hora, minute: h.minuto }, allowWhileIdle: true }
+        schedule: { on: { hour: h, minute: 0 }, allowWhileIdle: true }
       }))
     });
   }
 
   async function cargarLinkFormulario() {
-    const btn = document.getElementById('btnForm');
-
-    // 1) Mostrar el último link conocido (funciona sin Internet)
-    const guardado = localStorage.getItem('link_formulario');
-    if (guardado) { btn.href = guardado; btn.style.display = 'inline-block'; }
-
-    // 2) Intentar actualizarlo desde GitHub Pages
     try {
       const r = await fetch(CONFIG_URL + '?t=' + Date.now(), { cache: 'no-store' });
       if (!r.ok) throw new Error('HTTP ' + r.status);
       const cfg = await r.json();
       if (cfg.link_formulario) {
-        localStorage.setItem('link_formulario', cfg.link_formulario);
-        btn.href = cfg.link_formulario;
-        btn.style.display = 'inline-block';
+        linkActual = cfg.link_formulario;
+        localStorage.setItem('link_formulario', linkActual);
       }
     } catch (e) {
-      if (!guardado) estado.textContent = 'Sin conexión: conéctate a Internet para ver el formulario';
+      // Sin conexión: se usa el último link guardado
     }
+    actualizarPantalla();
   }
 
+  // Inicio
+  actualizarPantalla();
   programarRecordatorios();
   cargarLinkFormulario();
+  setInterval(actualizarPantalla, 15000);   // revisa cada 15 segundos
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) cargarLinkFormulario();
+    if (!document.hidden) { cargarLinkFormulario(); actualizarPantalla(); }
   });
 </script>
 </body>
