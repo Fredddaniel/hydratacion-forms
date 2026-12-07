@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Recordatorio</string>
+    <string name="title_activity_main">Recordatorio</string>
+    <string name="package_name">com.tuequipo.recordatorio</string>
+    <string name="custom_url_scheme">com.tuequipo.recordatorio</string>
+</resources>

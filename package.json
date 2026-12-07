@@ -1,0 +1,27 @@
+{
+  "name": "hydratacion-forms",
+  "version": "1.0.0",
+  "description": "App de hidratación con link a forms",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Fredddaniel/hydratacion-forms.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/Fredddaniel/hydratacion-forms/issues"
+  },
+  "homepage": "https://github.com/Fredddaniel/hydratacion-forms#readme",
+  "dependencies": {
+    "@capacitor/android": "^9.1.1",
+    "@capacitor/cli": "^9.1.1",
+    "@capacitor/core": "^9.1.1",
+    "@capacitor/local-notifications": "^9.0.0"
+  }
+}
